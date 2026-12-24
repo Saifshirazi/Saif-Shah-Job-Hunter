@@ -183,8 +183,9 @@ So automated coverage is narrower than the whole Pakistan market. An empty repor
 ### Upgrade from Phase 1
 1. Export a backup (Sources page) and keep it.
 2. SQL Editor: run `supabase/migrations/0002_automation.sql` once. It only adds columns and tables.
-3. Fill the new values in `supabase/.env`. `CRON_SECRET` is a random string of 24+ characters.
-4. Deploy:
+3. SQL Editor: run `supabase/migrations/0003_company_watch_details.sql` once to add target-company notes and checked dates.
+4. Fill the new values in `supabase/.env`. `CRON_SECRET` is a random string of 24+ characters.
+5. Deploy:
 
        npm install
        npx supabase secrets set --env-file supabase/.env
@@ -192,8 +193,8 @@ So automated coverage is narrower than the whole Pakistan market. An empty repor
        npx supabase functions deploy run-automation
        npx supabase functions deploy assistant      # optional AI drafts
 
-5. Edit the two placeholders in `supabase/cron.sql` and run it in the SQL Editor.
-6. Redeploy the website, open **Automation**, press **Enable automation**.
+6. Edit the two placeholders in `supabase/cron.sql` and run it in the SQL Editor.
+7. Redeploy the website, open **Automation**, press **Enable automation**.
 
 n8n is not needed. A Supabase cron job ticks every 15 minutes and the app's settings decide what is due, so changing times needs no redeploy. A run missed by up to 2 hours is caught up.
 

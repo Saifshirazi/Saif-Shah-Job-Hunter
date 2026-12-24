@@ -1,5 +1,7 @@
 const q = encodeURIComponent;
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const KARACHI_QUICK_SEARCHES = ['SAP Business One', 'SAP B1 Support', 'ERP Consultant', 'Oracle EBS', 'Business Analyst'];
+
 export function searchLinks(keywords: string, city: string) {
   const place = city ? `${city}, Pakistan` : 'Pakistan';
   return [

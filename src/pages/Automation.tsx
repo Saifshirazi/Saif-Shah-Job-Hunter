@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { buildReport } from '../../supabase/functions/_shared/alerts';
 import { matchJob } from '../../supabase/functions/_shared/matching';
-import { isHttpUrl } from '../../supabase/functions/_shared/normalize';
 import { karachi, nextRun, validTime } from '../../supabase/functions/_shared/schedule';
-import { parseBoardUrl } from '../../supabase/functions/_shared/sources';
 import type { Settings } from '../../supabase/functions/_shared/types';
 import { useStore } from '../lib/store';
 
@@ -16,8 +14,6 @@ export default function Automation() {
   const [queries, setQueries] = useState(s.settings.queries.join('\n'));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
 
   const report = buildReport(s.jobs, s.profile, s.applications);
   const last = s.runs.find((r) => r.status === 'success' || r.status === 'partial');
@@ -55,17 +51,13 @@ export default function Automation() {
     } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   }
-  async function watch() {
-    if (!name.trim() || (url && !isHttpUrl(url))) return setMsg('Enter a company name and, optionally, a full careers page link.');
-    if (await s.addWatch({ name: name.trim(), careers_url: url.trim() })) { setName(''); setUrl(''); }
-  }
   const check = (key: 'email_enabled' | 'telegram_enabled' | 'report_enabled' | 'reminders_enabled', label: string) => (
     <label className="flex gap-2 text-sm"><input type="checkbox" checked={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.checked })} />{label}</label>);
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Automation</h1>
-      {!s.cloud && <p className="card text-sm text-amber-600">Scheduled searches and email or Telegram alerts need Supabase (see README). Today's report and the watchlist work here now.</p>}
+      {!s.cloud && <p className="card text-sm text-amber-600">Scheduled searches and email or Telegram alerts need Supabase (see README). Today's report works here now; manage target companies from Find.</p>}
       {msg && <p role="status" className="card text-sm">{msg}</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{stats.map(([k, v]) => <div key={k} className="card"><p className="text-xs text-slate-500">{k}</p><p className="font-semibold">{v}</p></div>)}</div>
       {failures.length > 0 && <section className="card text-sm"><h2 className="font-semibold text-red-600">Failed integrations</h2><ul>{failures.map((x, i) => <li key={i}>{x}</li>)}</ul></section>}
@@ -93,18 +85,6 @@ export default function Automation() {
         <h2 className="font-semibold">Report for the last 24 hours</h2>
         {report.counts.map(([k, n]) => <p key={k} className="flex justify-between"><span>{k}</span><b>{n}</b></p>)}
         {report.attention.map((a, i) => <p key={i} className="break-words text-amber-600">{a}</p>)}
-      </section>
-
-      <section className="card space-y-2">
-        <h2 className="font-semibold">Company watchlist</h2>
-        <input className="input" placeholder="Company name" aria-label="Company name" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className="input" placeholder="Official careers page (https://…)" aria-label="Careers page" value={url} onChange={(e) => setUrl(e.target.value.trim())} />
-        <button className="btn" onClick={watch}>Watch company</button>
-        {s.watch.map((w) => (
-          <div key={w.name} className="flex justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
-            <span>{w.name} · {parseBoardUrl(w.careers_url) ? (s.cloud ? 'checked automatically' : 'automatic with Supabase') : 'check by hand'}{isHttpUrl(w.careers_url) && <> · <a className="underline" href={w.careers_url} target="_blank" rel="noopener noreferrer">open ↗</a></>}</span>
-            <button className="text-red-600" onClick={() => s.removeWatch(w)}>Remove</button>
-          </div>))}
       </section>
 
       <section className="card space-y-2 text-sm">

@@ -6,6 +6,7 @@ import { canonicalUrl, isPakistanEligible, makeJob, parseExperience } from '../s
 import { board, careerjet, jooble } from '../supabase/functions/_shared/sources';
 import { applyFilters, freshness, mergeJobs, parsePasted } from '../src/lib/jobs';
 import { parseCv, estimateYears } from '../src/lib/cv';
+import { KARACHI_QUICK_SEARCHES, searchLinks } from '../src/lib/links';
 
 const job = (title: string, description: string, location = 'Karachi', url = 'https://example.com/1') =>
   makeJob({ title, description, location, company: 'Test Co', source: 'test', apply_url: url });
@@ -58,6 +59,17 @@ describe('normalising', () => {
   it('parses pasted text without inventing fields', () => {
     const f = parsePasted('ERP Consultant\nCompany: Acme\nLocation: Karachi', 'https://www.rozee.pk/x');
     expect(f).toMatchObject({ title: 'ERP Consultant', company: 'Acme', source: 'Rozee.pk', salary_text: '', posted_at: '' });
+  });
+});
+describe('Karachi quick searches', () => {
+  it('provides LinkedIn and Rozee searches for every configured target role', () => {
+    expect(KARACHI_QUICK_SEARCHES).toEqual(['SAP Business One', 'SAP B1 Support', 'ERP Consultant', 'Oracle EBS', 'Business Analyst']);
+    for (const role of KARACHI_QUICK_SEARCHES) {
+      const links = searchLinks(role, 'Karachi');
+      expect(links.find((link) => link.name === 'LinkedIn Jobs')?.url).toContain(encodeURIComponent('Karachi, Pakistan'));
+      expect(links.find((link) => link.name === 'LinkedIn Jobs')?.url).toContain(encodeURIComponent(role));
+      expect(links.find((link) => link.name === 'Rozee.pk')?.url).toContain(encodeURIComponent(`site:rozee.pk ${role} Karachi jobs`));
+    }
   });
 });
 describe('cv', () => {

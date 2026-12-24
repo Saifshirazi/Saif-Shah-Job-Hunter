@@ -52,14 +52,23 @@ function useStoreValue() {
       // Phase 2 tables. If their migration is missing, Phase 1 features keep working.
       const [st, w, n, r, l, u] = await Promise.all([
         supabase.from('automation_settings').select('*').maybeSingle(),
-        supabase.from('company_watch').select('name, careers_url'),
+        supabase.from('company_watch').select('name, careers_url, last_checked_on, notes'),
         supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100),
         supabase.from('sync_runs').select('*').order('started_at', { ascending: false }).limit(30),
         supabase.from('automation_logs').select('*').order('created_at', { ascending: false }).limit(30),
         supabase.from('api_usage').select('source, day, calls').order('day', { ascending: false }).limit(30),
       ]);
       if (st.error) setError('Automation tables are missing. Run migration 0002.');
-      setData({ settings: { ...DEFAULT_SETTINGS, ...(st.data ?? {}) }, watch: (w.data ?? []) as Watch[], notices: (n.data ?? []) as Notice[],
+      let watch = (w.data ?? []) as Watch[];
+      if (w.error) {
+        const legacy = await supabase.from('company_watch').select('name, careers_url');
+        if (legacy.error) setError(legacy.error.message);
+        else {
+          watch = (legacy.data ?? []).map((row) => ({ ...row, last_checked_on: null, notes: null }));
+          setError('Target-company details are missing. Run migration 0003_company_watch_details.sql.');
+        }
+      }
+      setData({ settings: { ...DEFAULT_SETTINGS, ...(st.data ?? {}) }, watch, notices: (n.data ?? []) as Notice[],
         runs: (r.data ?? []) as Run[], logs: (l.data ?? []) as Log[], usage: (u.data ?? []) as Usage[],
         profile: { ...DEFAULT_PROFILE, ...((p.data?.data as Partial<Profile>) ?? {}) }, jobs: j.data as Job[],
         saved: s.data!.map((r) => r.job_id), applications: a.data as Application[], boards: b.data as Board[] });
@@ -140,6 +149,10 @@ function useStoreValue() {
         return supabase!.from('company_boards').upsert({ user_id: uid, ...found, company: w.name });
       }, (d) => ({ ...d, watch: [...d.watch.filter((x) => x.name !== w.name), w],
         boards: found ? [...d.boards.filter((b) => !(b.slug === found.slug && b.provider === found.provider)), { ...found, company: w.name }] : d.boards }));
+    },
+    updateWatch(w: Watch, patch: Partial<Pick<Watch, 'last_checked_on' | 'notes'>>) {
+      return write(() => supabase!.from('company_watch').update(patch).eq('name', w.name),
+        (d) => ({ ...d, watch: d.watch.map((x) => x.name === w.name ? { ...x, ...patch } : x) }));
     },
     removeWatch(w: Watch) {
       const found = parseBoardUrl(w.careers_url);
