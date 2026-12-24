@@ -61,7 +61,7 @@ export interface Settings {
   reminders_enabled: boolean;
   last_tick_at?: string | null;
 }
-export interface Watch { name: string; careers_url: string }
+export interface Watch { name: string; careers_url: string; last_checked_on?: string | null; notes?: string | null }
 export interface Notice {
   id: string; kind: string; channel: 'inapp' | 'email' | 'telegram'; title: string; body: string;
   job_id: string | null; status: 'pending' | 'sent' | 'failed'; error: string | null;

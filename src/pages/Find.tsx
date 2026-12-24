@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { TARGET_TITLES } from '../../supabase/functions/_shared/defaults';
 import { CITIES, isHttpUrl } from '../../supabase/functions/_shared/normalize';
-import { searchLinks } from '../lib/links';
+import { karachi } from '../../supabase/functions/_shared/schedule';
+import { KARACHI_QUICK_SEARCHES, searchLinks } from '../lib/links';
 import { manualJob, parsePasted } from '../lib/jobs';
 import { useStore } from '../lib/store';
 
@@ -15,6 +16,9 @@ export default function Find() {
   const [report, setReport] = useState<{ source: string; found: number; error?: string; skipped?: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [careersUrl, setCareersUrl] = useState('');
+  const [companyNotes, setCompanyNotes] = useState('');
   const [text, setText] = useState('');
   const [form, setForm] = useState<ReturnType<typeof parsePasted> | null>(null);
 
@@ -40,6 +44,13 @@ export default function Find() {
     setMsg(r.added ? 'Job added.' : 'Already in your list, so no duplicate was created.');
     setForm(null); setText(''); setUrl('');
   }
+  async function addCompany(e: FormEvent) {
+    e.preventDefault();
+    if (!companyName.trim() || (careersUrl && !isHttpUrl(careersUrl))) return setMsg('Enter a company name and, optionally, a full careers page link.');
+    if (await s.addWatch({ name: companyName.trim(), careers_url: careersUrl.trim(), notes: companyNotes.trim() || null, last_checked_on: null })) {
+      setCompanyName(''); setCareersUrl(''); setCompanyNotes('');
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -63,6 +74,48 @@ export default function Find() {
         {report.length > 0 && <ul className="text-xs">{report.map((r, i) => <li key={i}>{r.source}: {r.error ?? r.skipped ?? `${r.found} found`}</li>)}</ul>}
         <p className="label">Search on the original site</p>
         <div className="flex flex-wrap gap-2">{searchLinks(keywords, city).map((l) => <a key={l.name} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.name} ↗</a>)}</div>
+      </section>
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Karachi quick searches</h2>
+        <div className="space-y-2">
+          {KARACHI_QUICK_SEARCHES.map((role) => (
+            <div key={role} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 dark:border-slate-800">
+              <span className="text-sm">{role}</span>
+              <div className="flex gap-2">
+                {searchLinks(role, 'Karachi').filter((l) => l.name === 'LinkedIn Jobs' || l.name === 'Rozee.pk').map((l) => (
+                  <a key={l.name} className="btn" href={l.url} target="_blank" rel="noopener noreferrer">{l.name} ↗</a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Target companies</h2>
+        <form onSubmit={addCompany} className="space-y-2">
+          <input className="input" placeholder="Company name" aria-label="Company name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+          <input className="input" placeholder="Official careers page (https://…)" aria-label="Careers page" value={careersUrl} onChange={(e) => setCareersUrl(e.target.value.trim())} />
+          <textarea className="input" placeholder="Notes (optional)" aria-label="Company notes" value={companyNotes} onChange={(e) => setCompanyNotes(e.target.value)} />
+          <button className="btn-primary" disabled={!companyName.trim()}>Add company</button>
+        </form>
+        {!s.watch.length && <p className="text-sm text-slate-500">No target companies yet.</p>}
+        {s.watch.map((w) => (
+          <div key={w.name} className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm">
+                <span className="font-medium">{w.name}</span>
+                {isHttpUrl(w.careers_url) && <> · <a className="underline" href={w.careers_url} target="_blank" rel="noopener noreferrer">Open careers page ↗</a></>}
+                <p className="text-xs text-slate-500">Last checked: {w.last_checked_on ?? 'Not checked yet'}</p>
+              </div>
+              <div className="flex gap-2">
+                <button className="btn" onClick={() => s.updateWatch(w, { last_checked_on: karachi().date })}>Checked today</button>
+                <button className="text-sm text-red-600" onClick={() => s.removeWatch(w)}>Remove</button>
+              </div>
+            </div>
+            <textarea className="input" aria-label={`${w.name} notes`} placeholder="Notes" defaultValue={w.notes ?? ''}
+              onBlur={(e) => e.target.value !== (w.notes ?? '') && s.updateWatch(w, { notes: e.target.value || null })} />
+          </div>
+        ))}
       </section>
       <section className="card space-y-3">
         <h2 className="font-semibold">Import a listing</h2>
